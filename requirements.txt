@@ -1,0 +1,4 @@
+pygame-ce==2.5.8
+neat-python==2.0.0
+numpy==2.5.5
+matplotlib==3.11.2

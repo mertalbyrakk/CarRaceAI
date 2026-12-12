@@ -1,0 +1,39 @@
+{
+  "_aciklama": "Fitness (odul) agirliklari. Farkli 'kisilik' icin bu dosyanin kopyasini olusturup degerleri degistir. '_' ile baslayan alanlar aciklamadir.",
+
+  "name": "normal",
+  "_name": "Kisilik adi. Model models/<name>_best.pkl olarak kaydedilir.",
+
+  "car_sprite": "car_red_small_1.png",
+  "_car_sprite": "assets/cars/ icindeki gorsel. Bos birakilirsa renkli dikdortgen cizilir.",
+
+  "checkpoint_weight": 10.0,
+  "_checkpoint_weight": "Gecilen her checkpoint icin odul.",
+
+  "approach_weight": 5.0,
+  "_approach_weight": "Siradaki checkpoint'e yakinlik odulu (0 = onceki checkpoint'te, 1 = sonrakine vardi) x bu agirlik.",
+
+  "lap_weight": 100.0,
+  "_lap_weight": "Tamamlanan her tur icin ekstra odul.",
+
+  "speed_weight": 1.0,
+  "_speed_weight": "Hiz bonusu = (ortalama hiz / max hiz) x gecilen checkpoint sayisi x bu agirlik. Checkpoint ile carpildigi icin duvara hizla cakilmak odullendirilmez.",
+
+  "finish_time_weight": 5.0,
+  "_finish_time_weight": "Bitirme suresi bonusu = bu katsayi x (max_seconds - bitirme suresi). Sadece max_laps turu tamamlayan arabalar alir; 1 saniye erken bitirmek bu kadar puan demek.",
+
+  "crash_penalty": 0.0,
+  "_crash_penalty": "Duvara carpinca dusulen puan. Temkinli kisilik icin artir.",
+
+  "timeout_seconds": 6.0,
+  "_timeout_seconds": "Bu kadar saniye yeni checkpoint gecemeyen araba elenir.",
+
+  "idle_seconds": 1.5,
+  "_idle_seconds": "Bu kadar saniye art arda neredeyse duran (gaz vermeyen) araba elenir.",
+
+  "max_seconds": 30.0,
+  "_max_seconds": "Bir jenerasyonun en uzun suresi (simulasyon saniyesi).",
+
+  "max_laps": 1,
+  "_max_laps": "Bu kadar tur atan araba yarisi bitirmis sayilir ve durur."
+}
