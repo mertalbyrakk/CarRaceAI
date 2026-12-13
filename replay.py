@@ -4,13 +4,13 @@ Kullanım:
     python replay.py                               # listeden seç
     python replay.py --model models/normal_best.pkl
 """
-import glob
 import os
 
 import neat
 import pygame
 
 import model_io
+import nnviz
 import ui
 from car import ASSETS_DIR, Car, load_car_config
 from train import FPS, load_fitness_config, load_neat_config, net_controls
@@ -18,20 +18,18 @@ from train import FPS, load_fitness_config, load_neat_config, net_controls
 
 # ---------------------------------------------------------------- model listesi
 def list_models():
-    """models/*.pkl dosyaları: önce *_best, sonra jenerasyon sırasıyla."""
-    paths = glob.glob(os.path.join(model_io.MODELS_DIR, "*.pkl"))
-    return sorted(paths, key=lambda p: (not p.endswith("_best.pkl"), os.path.basename(p)))
+    return model_io.list_model_paths()
 
 
 def describe(path):
-    try:
-        d = model_io.load_genome(path)
-    except Exception as e:  # bozuk / eski dosya
-        return f"{os.path.basename(path)}  (okunamadi: {e.__class__.__name__})"
-    fit = d.get("fitness")
-    gen = d.get("generation", "?")
+    i = model_io.model_info(path)
+    if i["error"]:
+        return f"{i['file']}  (okunamadi: {i['error']})"
+    fit = i["fitness"]
     fit_s = f"{fit:.1f}" if isinstance(fit, (int, float)) else "?"
-    return f"{os.path.basename(path):<24} jen {gen!s:>4}   fitness {fit_s:>7}   pist {d.get('track', '?')}"
+    spd = "?" if i["max_speed"] is None else f"{i['max_speed']:g}"
+    return (f"{i['file']:<22} jen {i['generation']!s:>4}  fitness {fit_s:>6}  "
+            f"egitim {i['run']:<11}  max hiz {spd:>4}  pist {i['track']}")
 
 
 def choose_model(screen, track):
@@ -74,6 +72,34 @@ def choose_model(screen, track):
 
 
 # ---------------------------------------------------------------- izleme
+TIMEOUT_SECONDS = 10      # bu kadar yeni checkpoint geçemezse "zaman aşımı"
+DEATH_TEXT = {
+    "duvar": "DUVARA CARPTI",
+    "zaman asimi": f"ZAMAN ASIMI ({TIMEOUT_SECONDS} sn yeni checkpoint yok)",
+    "hareketsiz": "HAREKETSIZ (3 sn durdu)",
+}
+
+
+def last_cp(car):
+    return "start" if car.cps_passed == 0 else (car.next_cp - 1) % len(car.track.checkpoints)
+
+
+def draw_death_banner(screen, track, car):
+    """Pistin ortasında ölüm sebebini büyük yazar."""
+    tw, th = track.screen_size
+    box = pygame.Rect(0, 0, 620, 120)
+    box.center = (tw // 2, th // 2)
+    s = pygame.Surface(box.size, pygame.SRCALPHA)
+    s.fill((15, 0, 0, 215))
+    screen.blit(s, box)
+    pygame.draw.rect(screen, (230, 70, 70), box, 3, border_radius=8)
+    ui.text(screen, DEATH_TEXT.get(car.crash_reason, str(car.crash_reason).upper()),
+            (box.centerx, box.y + 32), 26, (255, 90, 90), True, "center")
+    ui.text(screen, f"{car.laps} tur tamamladi | son gecilen CP: {last_cp(car)} | {car.frames / FPS:.2f} sn",
+            (box.centerx, box.y + 70), 16, (235, 235, 235), anchor="center")
+    ui.text(screen, "R: yeniden baslat   ESC: liste", (box.centerx, box.y + 98), 13, (170, 170, 170),
+            anchor="center")
+
 def watch(screen, track, path):
     """Seçilen modeli sürdürür. Dönüş: 'back' (listeye), 'quit'."""
     data = model_io.load_genome(path)
@@ -91,6 +117,12 @@ def watch(screen, track, path):
     show_sensors, show_cps, paused = True, False, False
     title = os.path.basename(path)
 
+    # Sinir ağı paneli (N ile aç/kapa). Açıkken pencere sağa doğru genişler.
+    panel = nnviz.NetPanel(data["genome"], neat_cfg, car.sensor_angles, meta=data)
+    ray_cols = nnviz.sensor_colors(len(car.sensor_angles))
+    show_net = True
+    screen = ui.open_window(track, f"Izle - {title}", extra_width=nnviz.PANEL_W)
+
     while True:
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
@@ -106,17 +138,28 @@ def watch(screen, track, path):
                     car.reset()
                 if e.key == pygame.K_SPACE:
                     paused = not paused
+                if e.key == pygame.K_n:
+                    show_net = not show_net
+                    screen = ui.open_window(track, f"Izle - {title}",
+                                            extra_width=nnviz.PANEL_W if show_net else 0)
 
         if car.alive and not paused:
             throttle, steer = net_controls(net, car)
             car.update(throttle, steer)
             if car.alive and car.idle_frames > 3 * FPS:           # durdu, gaz vermiyor
                 car.alive, car.crash_reason = False, "hareketsiz"
-            elif car.alive and car.frames_since_cp > 10 * FPS:    # dolanıp duruyor
-                car.alive, car.crash_reason = False, "takildi"
+            elif car.alive and car.frames_since_cp > TIMEOUT_SECONDS * FPS:  # dolanıp duruyor
+                car.alive, car.crash_reason = False, "zaman asimi"
+            if not car.alive:
+                print(f"[Izle] {title}: {DEATH_TEXT.get(car.crash_reason, car.crash_reason)} | "
+                      f"tur {car.laps}, son CP {last_cp(car)}, {car.frames / FPS:.2f} sn")
 
         track.draw(screen, show_checkpoints=show_cps, next_cp=car.next_cp)
-        car.draw(screen, show_sensors=show_sensors, highlight=True)
+        car.draw(screen, show_sensors=show_sensors, highlight=True,
+                 ray_colors=ray_cols if show_net else None)
+        if show_net:
+            tw, th = track.screen_size
+            panel.draw(screen, pygame.Rect(tw, 0, nnviz.PANEL_W, th), net.values)
 
         laps = [n / FPS for n in car.lap_frames]
         cur_lap = (car.frames - car._lap_start) / FPS
@@ -125,23 +168,24 @@ def watch(screen, track, path):
             f"Kisilik: {data.get('name', '?')}   Jenerasyon: {data.get('generation', '?')}   "
             f"Fitness: {data.get('fitness', 0):.1f}",
             f"Hiz: {car.speed:5.2f} / {car.p['max_speed']}",
-            f"Tur: {car.laps}   Bu tur: {cur_lap:5.2f} sn",
+            f"Tur: {car.laps}  (sinirsiz; egitimde hedef {data.get('max_laps', '?')})   Bu tur: {cur_lap:5.2f} sn",
             "Turlar: " + (", ".join(f"{t:.2f}" for t in laps[-5:]) if laps else "-"),
             f"En hizli tur: {min(laps):.2f} sn" if laps else "En hizli tur: -",
             "DURAKLATILDI" if paused else "",
-            "S: sensor | C: checkpoint | Bosluk: duraklat | R: bastan | ESC: liste",
+            "S: sensor | C: checkpoint | N: sinir agi | Bosluk: duraklat | R: bastan | ESC: liste",
         ]
-        if not car.alive:
-            lines.insert(0, f"*** Araba durdu ({car.crash_reason}). R ile yeniden baslat ***")
         ui.draw_hud(screen, [s for s in lines if s])
+        if not car.alive:
+            draw_death_banner(screen, track, car)
         pygame.display.flip()
         clock.tick(FPS)
 
 
 def run_replay(track, model_path=None):
     """main.py menüsünden çağrılır. Dönüş: 'menu' veya 'quit'."""
-    screen = ui.open_window(track, f"Izle - {track.name}")
     while True:
+        # Liste geniş pencerede açılır (eğitim ve max hız sütunları sığsın)
+        screen = ui.open_window(track, f"Izle - {track.name}", extra_width=nnviz.PANEL_W)
         path = model_path or choose_model(screen, track)
         if path in ("menu", "quit"):
             return path

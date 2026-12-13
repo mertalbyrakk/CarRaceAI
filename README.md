@@ -20,6 +20,7 @@ python -m venv venv
 | Farklı kişilikle eğitim | `.\venv\Scripts\python main.py --mode train --fitness dipgaz.json` |
 | İzle (listeden seç) | `.\venv\Scripts\python main.py --mode watch` |
 | Belirli modeli izle | `.\venv\Scripts\python main.py --mode watch --model models/normal_best.pkl` |
+| Kayıtları karşılaştır | `.\venv\Scripts\python main.py --mode compare` |
 | Grafiği yeniden çiz | `.\venv\Scripts\python plot.py --name normal --show` |
 | Farklı pist | herhangi bir komuta `--track <isim>` ekle |
 
@@ -27,16 +28,18 @@ Eğitimde jenerasyon sınırı varsayılan 1000'dir (`--generations` ile değiş
 
 ## Tuşlar
 
-| Tuş | Klavye modu | Eğitim | İzleme |
-|---|---|---|---|
-| Oklar | sür | – | – |
-| `S` | sensör ışınları | sensör ışınları | sensör ışınları |
-| `C` | checkpoint'ler | checkpoint'ler | checkpoint'ler |
-| `R` | baştan başla | – | baştan başla |
-| `F` | – | hızlı mod (çizimi atlar) | – |
-| `G` | – | köşedeki canlı grafik | – |
-| `Boşluk` | – | – | duraklat |
-| `ESC` | menü | eğitimi bitir | model listesi / menü |
+| Tuş | Klavye modu | Eğitim | İzleme | Karşılaştırma |
+|---|---|---|---|---|
+| Oklar | sür | – | – | listede gez; ←/→ tur sayısı |
+| `S` | sensör ışınları | sensör ışınları | sensör ışınları | – |
+| `C` | checkpoint'ler | checkpoint'ler | checkpoint'ler | checkpoint'ler |
+| `R` | baştan başla | – | baştan başla | sonuç ekranında tekrar yarış |
+| `F` | – | hızlı mod (çizimi atlar) | – | hızlı (x4) |
+| `G` | – | köşedeki canlı grafik | – | – |
+| `N` | – | – | sinir ağı paneli | – |
+| `Boşluk` | – | – | duraklat | seçimde: seç/bırak; yarışta: duraklat |
+| `Enter` | – | – | – | yarışı başlat |
+| `ESC` | menü | eğitimi bitir | model listesi / menü | yarışı bitir / menü |
 
 ## Dosyalar
 
@@ -47,6 +50,8 @@ Eğitimde jenerasyon sınırı varsayılan 1000'dir (`--generations` ile değiş
 | `car.py` | Araba fiziği, sensörler, çarpışma, checkpoint/tur takibi |
 | `train.py` | NEAT eğitimi, fitness hesabı, kayıt, CSV |
 | `replay.py` | İzleme modu |
+| `nnviz.py` | İzleme modundaki canlı sinir ağı paneli |
+| `compare.py` | Kayıtlı 2-8 arabayı hayalet modda yarıştırma |
 | `plot.py` | CSV → matplotlib grafiği |
 | `model_io.py` | Model kaydetme/yükleme, kayıt takvimi |
 | `ui.py` | Bilgi kutusu ve canlı grafik çizimi |
@@ -73,12 +78,33 @@ fitness = checkpoint_weight  × geçilen checkpoint
 Eleme kuralları: duvara çarpma, `timeout_seconds` boyunca yeni checkpoint geçememe,
 `idle_seconds` boyunca durma, `max_laps` turu tamamlama (bitirdi), `max_seconds` süre dolması.
 
+Sağlamlık ayarları (sadece eğitimde, `fitness_config.json`):
+`start_jitter_enabled` + `start_jitter_px` / `start_jitter_deg` → her araba start'ta konumu ±piksel, açısı ±derece
+rastgele kayarak başlar; `sensor_noise_enabled` + `sensor_noise` → sensör okumalarına bağıl gürültü (0.02 ≈ %2).
+Amaç arabanın tek bir yörüngeyi ezberlemesini zorlaştırmak. İzleme ve karşılaştırmada kapalıdır.
+
+İzleme modunda tur sınırı yoktur; araba duvara çarpana, 10 sn yeni checkpoint geçemeyene (zaman aşımı) veya
+3 sn durana kadar sürer, sebep ekranın ortasında yazar.
+
 ## Çıktılar
 
 - `models/<isim>_best.pkl`: rekor kırıldıkça üzerine yazılır.
 - `models/<isim>_genNNN.pkl`: 1, 5, 10, 20, sonra her 15 jenerasyonda bir (35, 50, 65…).
 - `logs/<isim>_stats.csv`: her jenerasyonun en iyi/ortalama fitness'ı, bitiren sayısı, en hızlı turu.
 - `logs/<isim>_stats.png`: eğitim bitince (veya ESC ile durdurulunca) çizilen grafik.
+- `logs/compare_<tarih>_<saat>.csv`: karşılaştırma sonuçları (sıra, bitirme süresi ya da elendiği checkpoint).
+
+## Karşılaştırma ve sinir ağı paneli
+
+**Karşılaştır**: listeden 2-8 kayıt seç. Arabalar aynı anda start çizgisinden çıkar ve birbirinin içinden geçer (hayalet mod).
+Her araba kendi kaydındaki fizikle sürer. Listedeki **Eğitim** sütunu kaydın hangi eğitimden geldiğini (eğitimin başlama
+zamanı), **Max hız** sütunu da fizik ayarını gösterir. `eski` + `?` olan kayıtlarda fizik saklanmamıştır, bunlar
+şimdiki `car_config.json` ile sürülür. Elenen araba olduğu yerde soluk kalır. Araba 3 sn durursa veya 10 sn yeni
+checkpoint geçemezse de elenir.
+
+**Sinir ağı paneli** (izleme modunda `N`): solda girişler (7 sensör + hız), sağda çıkışlar (gaz/fren, direksiyon),
+ortada gizli nöronlar. Yeşil = pozitif ağırlık, kırmızı = negatif, kalınlık = ağırlığın büyüklüğü. Nöronların
+parlaklığı o anki değerlerini gösterir. Her sensör ışınının ucu, paneldeki giriş nöronuyla aynı renktedir.
 
 Her yeni eğitim aynı isimli `_best.pkl` ve CSV dosyasının üzerine yazar; saklamak istediklerini kopyala.
 Kayıtlar arabanın fizik ayarlarını da içerir, izleme modu arabayı eğitildiği fizikle sürer.

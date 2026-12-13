@@ -6,6 +6,7 @@ Kullanım:
     python main.py --mode drive         # menüyü atla, doğrudan klavye modu
     python main.py --mode train --fitness fitness_config.json --generations 50
     python main.py --mode watch --model models/normal_best.pkl
+    python main.py --mode compare
 """
 import argparse
 import sys
@@ -72,7 +73,7 @@ def run_keyboard(track):
 
 
 # ---------------------------------------------------------------- menü
-MENU_ITEMS = ["Klavyeyle Sur", "Egitim", "Izle", "Cikis"]
+MENU_ITEMS = ["Klavyeyle Sur", "Egitim", "Izle", "Karsilastir", "Cikis"]
 
 
 def run_menu(track):
@@ -89,7 +90,7 @@ def run_menu(track):
                 elif e.key == pygame.K_DOWN:
                     sel = (sel + 1) % len(MENU_ITEMS)
                 elif e.key in (pygame.K_RETURN, pygame.K_SPACE):
-                    return ["drive", "train", "watch", "quit"][sel]
+                    return ["drive", "train", "watch", "compare", "quit"][sel]
                 elif e.key == pygame.K_ESCAPE:
                     return "quit"
 
@@ -129,7 +130,7 @@ def show_message(track, msg):
 def main():
     ap = argparse.ArgumentParser(description="CarRaceAI")
     ap.add_argument("--track", default="track1", help=f"pist adi ({', '.join(list_tracks())})")
-    ap.add_argument("--mode", choices=["menu", "drive", "train", "watch"], default="menu")
+    ap.add_argument("--mode", choices=["menu", "drive", "train", "watch", "compare"], default="menu")
     ap.add_argument("--fitness", default=None, help="fitness ayar dosyasi (varsayilan fitness_config.json)")
     ap.add_argument("--generations", type=int, default=1000, help="egitimde en fazla jenerasyon")
     ap.add_argument("--model", default=None, help="izleme modunda dogrudan acilacak model (.pkl)")
@@ -150,6 +151,9 @@ def main():
             import replay
             action = replay.run_replay(track, args.model)
             args.model = None          # menüden tekrar girilirse liste açılsın
+        elif action == "compare":
+            import compare
+            action = compare.run_compare(track)
         else:
             action = "menu"
     pygame.quit()

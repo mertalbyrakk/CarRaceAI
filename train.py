@@ -131,6 +131,15 @@ def lap_summary(car):
     return text
 
 
+def robustness_kwargs(f):
+    """fitness_config'teki sağlamlık ayarlarını Car parametrelerine çevirir (kapalıysa sıfır)."""
+    jitter = (0.0, 0.0)
+    if f.get("start_jitter_enabled", False):
+        jitter = (float(f.get("start_jitter_px", 0)), float(f.get("start_jitter_deg", 0)))
+    noise = float(f.get("sensor_noise", 0.0)) if f.get("sensor_noise_enabled", False) else 0.0
+    return {"start_jitter": jitter, "sensor_noise": noise}
+
+
 def step_car(car, net, f):
     """Bir arabayı bir kare ilerletir ve eleme kurallarını uygular."""
     if not car.alive:
@@ -165,6 +174,7 @@ class Trainer:
         self.quit_requested = False
         self.save_models = save_models    # False: models/ klasörüne hiçbir şey yazma (test için)
         self.generation = 1               # 1'den başlar (kayıt takvimi de buna göre)
+        self.run_id = time.strftime("%Y%m%d-%H%M%S")   # bu eğitimin kimliği (kayıtlara yazılır)
         self.best_ever = None
         self.best_lap = None              # tüm eğitimdeki en hızlı tur (sn)
         self.history = []                 # [(jenerasyon, en iyi, ortalama)]
@@ -197,7 +207,7 @@ class Trainer:
         for _, genome in genomes:
             genome.fitness = 0.0
             nets.append(neat.nn.FeedForwardNetwork.create(genome, config))
-            cars.append(Car(self.track, sprite=self.sprite, config=self.car_cfg))
+            cars.append(Car(self.track, sprite=self.sprite, config=self.car_cfg, **robustness_kwargs(f)))
 
         max_frames = int(f["max_seconds"] * FPS)
         frame = 0
@@ -245,6 +255,7 @@ class Trainer:
         # --- Kayıt: rekor kırıldıysa ve/veya takvimdeki jenerasyonsa ---
         # car_config ve sprite da saklanır: izleme modu arabayı eğitildiği fizikle sürer
         meta = {"generation": self.generation, "name": f["name"], "track": self.track.name,
+                "run_id": self.run_id, "max_laps": f["max_laps"], "robustness": robustness_kwargs(f),
                 "car_config": self.car_cfg, "car_sprite": f.get("car_sprite")}
         if self.best_ever is None or best > self.best_ever:
             self.best_ever = best
@@ -315,6 +326,10 @@ class Trainer:
     def run(self, generations=1000):
         pop = neat.Population(self.neat_config)
         self.start_csv()
+        rk = robustness_kwargs(self.fit)
+        print(f"Egitim basliyor: {self.fit['name']} | max tur {self.fit['max_laps']} | "
+              f"baslangic sapmasi: {'±%gpx ±%gderece' % rk['start_jitter'] if any(rk['start_jitter']) else 'kapali'} | "
+              f"sensor gurultusu: {'%g' % rk['sensor_noise'] if rk['sensor_noise'] else 'kapali'}")
         try:
             pop.run(self.eval_genomes, generations)
         except StopTraining:

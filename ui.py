@@ -11,9 +11,18 @@ def font(size=18, bold=False):
     return _fonts[key]
 
 
-def open_window(track, title):
+def open_window(track, title, extra_width=0):
+    """Pist boyutunda pencere açar; extra_width > 0 ise sağda yan panel için yer bırakır."""
     pygame.display.set_caption(title)
-    return pygame.display.set_mode(track.screen_size)
+    w, h = track.screen_size
+    return pygame.display.set_mode((w + extra_width, h))
+
+
+def text(surface, s, pos, size=14, color=(255, 255, 255), bold=False, anchor="topleft"):
+    img = font(size, bold).render(str(s), True, color)
+    rect = img.get_rect(**{anchor: pos})
+    surface.blit(img, rect)
+    return rect
 
 
 BEST_COLOR = (255, 210, 0)    # en iyi fitness çizgisi (sarı)

@@ -10,6 +10,7 @@ import glob
 import json
 import math
 import os
+import random
 
 import numpy as np
 import pygame
@@ -59,9 +60,15 @@ def load_sprite(path, scale):
 
 
 class Car:
-    def __init__(self, track, sprite=None, color=(230, 60, 60), allow_reverse=False, config=None):
-        """config: load_car_config() sonucu (dict). Verilmezse car_config.json okunur."""
+    def __init__(self, track, sprite=None, color=(230, 60, 60), allow_reverse=False, config=None,
+                 start_jitter=(0.0, 0.0), sensor_noise=0.0):
+        """config: load_car_config() sonucu (dict). Verilmezse car_config.json okunur.
+        start_jitter: (piksel, derece) → başlangıç konumu ±piksel, açısı ±derece rastgele kayar.
+        sensor_noise: sensör okumalarına eklenen bağıl gürültü (0.02 = ±%2 civarı). 0 = kapalı.
+        Bu ikisi eğitimde arabanın tek bir yörüngeyi ezberlemesini zorlaştırır."""
         self.track = track
+        self.start_jitter = start_jitter
+        self.sensor_noise = float(sensor_noise)
         self.sprite_path = sprite      # None → renkli dikdörtgen
         self.color = color
         self.allow_reverse = allow_reverse
@@ -75,6 +82,7 @@ class Car:
         x, y, ang = self.track.start
         self.x, self.y = x, y
         self.angle = ang          # derece; 0 = sağ, pozitif = saat yönü (y aşağı)
+        self._apply_start_jitter()
         self.speed = 0.0
         self.alive = True
         self.finished = False     # max tur sayısını tamamladı mı
@@ -162,9 +170,27 @@ class Car:
         return [(self.x + c * dx - s * dy, self.y + s * dx + c * dy)
                 for dx, dy in ((hl, hw), (hl, -hw), (-hl, hw), (-hl, -hw))]
 
+    def _apply_start_jitter(self):
+        """Başlangıç konumunu/açısını rastgele kaydırır; araba yol dışında kalırsa yeniden dener."""
+        pos_j, ang_j = self.start_jitter
+        if not pos_j and not ang_j:
+            return
+        x0, y0, a0 = self.x, self.y, self.angle
+        for _ in range(20):
+            self.x = x0 + random.uniform(-pos_j, pos_j)
+            self.y = y0 + random.uniform(-pos_j, pos_j)
+            self.angle = a0 + random.uniform(-ang_j, ang_j)
+            if all(self.track.is_road(cx, cy) for cx, cy in self.corners()):
+                return
+        self.x, self.y, self.angle = x0, y0, a0
+
     def read_sensors(self):
         angles = [math.radians(self.angle + a) for a in self.sensor_angles]
         self.sensors = self.track.raycast(self.x, self.y, angles, self.sensor_range)
+        if self.sensor_noise > 0:
+            # Her ışına bağıl gauss gürültüsü; değer 0..menzil dışına çıkmasın
+            noise = np.random.normal(1.0, self.sensor_noise, len(self.sensors))
+            self.sensors = np.clip(self.sensors * noise, 0.0, self.sensor_range)
         return self.sensors
 
     # ------------------------------------------------------------------ yapay zeka için
@@ -180,16 +206,18 @@ class Car:
         return math.hypot(mx - self.x, my - self.y)
 
     # ------------------------------------------------------------------ çizim
-    def draw(self, screen, show_sensors=False, highlight=False):
+    def draw(self, screen, show_sensors=False, highlight=False, ray_colors=None):
+        """ray_colors: her ışının ucu için renk listesi (sinir ağı paneliyle eşleştirmek için)."""
         t = self.track
         sx, sy = t.to_screen(self.x, self.y)
 
         if show_sensors and self.alive:
-            for a, d in zip(self.sensor_angles, self.sensors):
+            for i, (a, d) in enumerate(zip(self.sensor_angles, self.sensors)):
                 rad = math.radians(self.angle + a)
                 end = t.to_screen(self.x + math.cos(rad) * d, self.y + math.sin(rad) * d)
                 pygame.draw.line(screen, (0, 200, 255), (sx, sy), end, 1)
-                pygame.draw.circle(screen, (255, 80, 80), end, 3)
+                tip = ray_colors[i] if ray_colors else (255, 80, 80)
+                pygame.draw.circle(screen, tip, end, 5 if ray_colors else 3)
 
         if self.sprite_path:
             img = load_sprite(self.sprite_path, t.scale)
@@ -200,9 +228,24 @@ class Car:
             screen.blit(img, img.get_rect(center=(sx, sy)))
         else:
             pts = [t.to_screen(cx, cy) for cx, cy in self.corners()]
-            pts = [pts[0], pts[1], pts[3], pts[2]]
-            col = self.color if self.alive else (90, 90, 90)
-            pygame.draw.polygon(screen, col, pts)
+            pts = [pts[0], pts[1], pts[3], pts[2]]          # ön-sağ, ön-sol, arka-sol, arka-sağ
+            if self.alive or self.finished:
+                pygame.draw.polygon(screen, self.color, pts)
+                pygame.draw.polygon(screen, (20, 20, 20), pts, 1)
+                # Ön cam: arabanın hangi yöne baktığı görünsün
+                fr, fl = pts[0], pts[1]
+                cx, cy = (fr[0] + fl[0] + 2 * sx) / 4, (fr[1] + fl[1] + 2 * sy) / 4
+                pygame.draw.line(screen, (230, 240, 255),
+                                 ((fr[0] + cx) / 2, (fr[1] + cy) / 2), ((fl[0] + cx) / 2, (fl[1] + cy) / 2), 2)
+            else:
+                # Elenen araba: kendi renginin soluk hali, yarı saydam
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                ox, oy = min(xs) - 1, min(ys) - 1
+                tmp = pygame.Surface((max(xs) - ox + 2, max(ys) - oy + 2), pygame.SRCALPHA)
+                faded = tuple(int(c * 0.55 + 110 * 0.45) for c in self.color[:3]) + (120,)
+                pygame.draw.polygon(tmp, faded, [(x - ox, y - oy) for x, y in pts])
+                pygame.draw.polygon(tmp, (0, 0, 0, 120), [(x - ox, y - oy) for x, y in pts], 1)
+                screen.blit(tmp, (ox, oy))
 
         if highlight:
             r = int(CAR_LENGTH * t.scale * 0.9)

@@ -31,9 +31,24 @@
   "idle_seconds": 1.5,
   "_idle_seconds": "Bu kadar saniye art arda neredeyse duran (gaz vermeyen) araba elenir.",
 
-  "max_seconds": 30.0,
+  "max_seconds": 40.0,
   "_max_seconds": "Bir jenerasyonun en uzun suresi (simulasyon saniyesi).",
 
-  "max_laps": 1,
-  "_max_laps": "Bu kadar tur atan araba yarisi bitirmis sayilir ve durur."
+  "max_laps": 3,
+  "_max_laps": "Bu kadar tur atan araba yarisi bitirmis sayilir ve durur.",
+
+  "start_jitter_enabled": true,
+  "_start_jitter_enabled": "Egitimde her arabanin baslangic konumu ve acisi biraz rastgele olsun mu? (Tek yorungeyi ezberlemeyi zorlastirir.)",
+
+  "start_jitter_px": 10,
+  "_start_jitter_px": "Baslangic konumu x ve y'de en fazla bu kadar piksel kayar.",
+
+  "start_jitter_deg": 5,
+  "_start_jitter_deg": "Baslangic acisi en fazla bu kadar derece sapar.",
+
+  "sensor_noise_enabled": true,
+  "_sensor_noise_enabled": "Egitimde sensor okumalarina kucuk rastgele gurultu eklensin mi?",
+
+  "sensor_noise": 0.02,
+  "_sensor_noise": "Gurultu buyuklugu (bagil, standart sapma). 0.02 = okumalar her karede yaklasik %2 oynar."
 }
