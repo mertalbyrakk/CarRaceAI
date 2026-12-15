@@ -1,0 +1,37 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Eğitim sırasında oluşan büyük / geçici dosyalar (yerelde kalır)
+logs/
+models/*/checkpoints/
+*.tmp
+
+# models/: her eğitimden sadece ayar anlık görüntüsü ve seçilmiş küçük kayıtlar repoda
+models/*/*
+!models/*/training.json
+!models/*/best_validated.pkl
+# Yolculuk tablolarındaki kayıtlar
+!models/egitim1/best.pkl
+!models/egitim1/gen500.pkl
+!models/egitim2/best.pkl
+!models/egitim2/gen305.pkl
+!models/egitim5coksensor/dogrulama_gen230.pkl
+!models/egitim6/dogrulama_gen230.pkl
+!models/egitim6/dogrulama_gen290.pkl
+
+# Pist üreticinin eski PNG arka planları (artık JPG)
+tracks/generated/*/track_bg.png
+tracks/keskin/*/track_bg.png
+tracks/validation/*/track_bg.png
+
+# Editör / sistem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Yerel araç ayarları
+.claude/

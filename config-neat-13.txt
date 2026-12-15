@@ -1,0 +1,119 @@
+# =====================================================================
+#  NEAT AYARLARI  (neat-python 2.0)
+#  NEAT = sinir ağlarının hem ağırlıklarını hem de yapısını (nöron ve
+#  bağlantı sayısını) evrimle geliştiren bir yöntem.
+#  Not: Yorumlar ayrı satırda olmalı; değer satırının sonuna yorum yazma.
+# =====================================================================
+
+[NEAT]
+# Hangi değere göre "başarılı" sayılacağı: max = en iyi bireyin fitness'ı.
+fitness_criterion     = max
+# Bu fitness'a ulaşılınca eğitim durur. no_fitness_termination = True
+# olduğu için kullanılmıyor; eğitim jenerasyon sayısı bitince veya ESC ile durur.
+fitness_threshold     = 100000
+no_fitness_termination = True
+# Her jenerasyondaki araba (genom) sayısı.
+pop_size              = 80
+# Tüm türler yok olursa sıfırdan rastgele yeni popülasyon kurulsun mu?
+reset_on_extinction   = True
+
+[DefaultGenome]
+# --- Ağın giriş/çıkışı ---
+# Girdi: 7 sensör + hız + yön (sin, cos) + ön görüş (75, 150, 300 px) = 13. car_config.json'da sensör sayısını
+# değiştirirsen bunu da güncelle.
+num_inputs              = 13
+# Çıktı: 0 = gaz/fren, 1 = direksiyon.
+num_outputs             = 2
+# Başlangıçta gizli nöron sayısı (evrim zamanla ekler).
+num_hidden              = 0
+# True = geri besleme döngüsü yok (basit, hızlı ağ).
+feed_forward            = True
+# Başlangıçta her girdi her çıktıya bağlı olsun.
+initial_connection      = full_direct
+
+# --- Aktivasyon (nöronun çıktısını şekillendiren fonksiyon) ---
+# tanh çıktıyı -1..+1 arasına sıkıştırır; gaz ve direksiyon için ideal.
+activation_default      = tanh
+activation_mutate_rate  = 0.0
+activation_options      = tanh
+
+# Bir nörona gelen sinyallerin nasıl birleştirileceği (toplam).
+aggregation_default     = sum
+aggregation_mutate_rate = 0.0
+aggregation_options     = sum
+
+# --- Bias (nöronun sabit kaydırma değeri) ---
+# Ağırlıklar gibi yumuşatıldı. (Önceki: power 0.5, rate 0.7, replace 0.1)
+# init_*: ilk değerin dağılımı; mutate_rate: değişme olasılığı;
+# mutate_power: değişim büyüklüğü; replace_rate: tamamen yeni değer olasılığı.
+bias_init_mean          = 0.0
+bias_init_stdev         = 1.0
+bias_max_value          = 30.0
+bias_min_value          = -30.0
+bias_mutate_power       = 0.2
+bias_mutate_rate        = 0.5
+bias_replace_rate       = 0.01
+
+# --- Response (nöron girdisini çarpan katsayı; burada sabit 1) ---
+response_init_mean      = 1.0
+response_init_stdev     = 0.0
+response_max_value      = 30.0
+response_min_value      = -30.0
+response_mutate_power   = 0.0
+response_mutate_rate    = 0.0
+response_replace_rate   = 0.0
+
+# --- Bağlantı ağırlıkları (öğrenmenin asıl yeri) ---
+# Mutasyonlar yumuşak tutuldu: iyi bir ebeveynin çocukları onu bozmadan
+# küçük ayarlar denesin. (Önceki: power 0.5, rate 0.8, replace 0.1)
+weight_init_mean        = 0.0
+weight_init_stdev       = 1.0
+weight_max_value        = 30
+weight_min_value        = -30
+# Bir ağırlık değişirse ne kadar değişsin (gauss sapması). Küçük = ince ayar.
+weight_mutate_power     = 0.2
+# Her ağırlığın bir jenerasyonda değişme olasılığı.
+weight_mutate_rate      = 0.5
+# Ağırlığın tamamen rastgele yeni bir değerle değiştirilme olasılığı.
+# Bu, öğrenilmiş davranışı en çok bozan mutasyondur; çok düşük tutuldu.
+weight_replace_rate     = 0.01
+
+# --- Bağlantının açık/kapalı olması ---
+enabled_default         = True
+enabled_mutate_rate     = 0.01
+
+# --- Yapısal mutasyonlar (ağın büyüyüp küçülmesi) ---
+# Yeni bağlantı ekleme / silme olasılığı.
+conn_add_prob           = 0.5
+conn_delete_prob        = 0.5
+# Yeni nöron ekleme / silme olasılığı.
+node_add_prob           = 0.2
+node_delete_prob        = 0.2
+
+# --- Tür ayırma için genetik uzaklık katsayıları ---
+# Farklı bağlantılara verilen önem.
+compatibility_disjoint_coefficient = 1.0
+# Ortak bağlantıların ağırlık farkına verilen önem.
+compatibility_weight_coefficient   = 0.5
+
+[DefaultSpeciesSet]
+# İki genom arasındaki uzaklık bunun altındaysa aynı türdendir.
+# Küçültürsen daha çok tür oluşur (çeşitlilik artar).
+compatibility_threshold = 3.0
+
+[DefaultStagnation]
+# Bir türün ilerlemesi neye göre ölçülsün (en iyi bireyi).
+species_fitness_func = max
+# Bu kadar jenerasyon gelişmeyen tür silinir.
+max_stagnation       = 15
+# Durgun olsa bile korunacak en iyi tür sayısı.
+species_elitism      = 2
+
+[DefaultReproduction]
+# Her türün en iyi kaç bireyi hiç değişmeden sonraki jenerasyona geçer.
+# Şampiyon kaybolmasın diye 3.
+elitism            = 3
+# Her türün en iyi yüzde kaçı ebeveyn olabilir (0.2 = %20).
+survival_threshold = 0.2
+# Bir türün en az birey sayısı.
+min_species_size   = 2

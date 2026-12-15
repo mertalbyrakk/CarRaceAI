@@ -1,0 +1,14 @@
+{
+  "_aciklama": "egitim6 = egitim5coksensor'un kayitli ayarlarinin birebir kopyasi + sadece asagidaki degisiklikler. Kullanim: python main.py --mode train --name egitim6 --like egitim5coksensor --degisiklik egitim6_degisiklik.json",
+
+  "car_config": {
+    "on_gorus_px": [75, 150, 300],
+    "_on_gorus_px": "On gorus girdisi: en yakin orta cizgi noktasindan yaris yonunde bu kadar px ilerideki yolun yonu ile arabanin yonu arasindaki fark, -180..180 derece -> -1..1 (+ = saga). 3 giris ekler: 10 -> 13."
+  },
+
+  "fitness_config": {
+    "neat_config": "config-neat-13.txt",
+    "egitim_pistleri": ["track1", "generated/*", "keskin/*"],
+    "_egitim_pistleri": "Havuza 15 genis yollu (120-150 px), cok keskin V/firkete virajli pist eklendi (tracks/keskin). track2 test pisti, havuza giremez."
+  }
+}

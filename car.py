@@ -59,14 +59,28 @@ def load_sprite(path, scale):
     return _sprite_cache[key]
 
 
+_LABEL_FONT = None
+
+
+def _label_font():
+    global _LABEL_FONT
+    if _LABEL_FONT is None:
+        _LABEL_FONT = pygame.font.SysFont("consolas", 13, bold=True)
+    return _LABEL_FONT
+
+
 class Car:
     def __init__(self, track, sprite=None, color=(230, 60, 60), allow_reverse=False, config=None,
-                 start_jitter=(0.0, 0.0), sensor_noise=0.0):
+                 start_jitter=(0.0, 0.0), sensor_noise=0.0, seed=None):
         """config: load_car_config() sonucu (dict). Verilmezse car_config.json okunur.
         start_jitter: (piksel, derece) → başlangıç konumu ±piksel, açısı ±derece rastgele kayar.
         sensor_noise: sensör okumalarına eklenen bağıl gürültü (0.02 = ±%2 civarı). 0 = kapalı.
-        Bu ikisi eğitimde arabanın tek bir yörüngeyi ezberlemesini zorlaştırır."""
+        Bu ikisi eğitimde arabanın tek bir yörüngeyi ezberlemesini zorlaştırır.
+        seed: verilirse araba KENDİ rastgele üretecini kullanır; aynı seed'li iki araba aynı
+        başlangıç sapmasını ve (aynı sayıda okumada) aynı gürültü dizisini görür. None ise
+        Python/numpy'nin genel üreteci kullanılır (eski davranış)."""
         self.track = track
+        self.seed = seed
         self.start_jitter = start_jitter
         self.sensor_noise = float(sensor_noise)
         self.sprite_path = sprite      # None → renkli dikdörtgen
@@ -79,6 +93,7 @@ class Car:
 
     # ------------------------------------------------------------------ durum
     def reset(self):
+        self.rng = np.random.default_rng(self.seed) if self.seed is not None else None
         x, y, ang = self.track.start
         self.x, self.y = x, y
         self.angle = ang          # derece; 0 = sağ, pozitif = saat yönü (y aşağı)
@@ -98,6 +113,12 @@ class Car:
         self.idle_frames = 0      # art arda kaç karedir neredeyse duruyor
         self.speed_sum = 0.0
         self.sensors = np.full(len(self.sensor_angles), self.sensor_range)
+        # Pist üzerindeki konum (orta çizgiye göre): yön girdisi ve ters gitme kontrolü için
+        self.track_idx = self.track.track_position(self.x, self.y)
+        self._last_s = self.track.cl_s[self.track_idx]
+        self.progress = 0.0               # pist boyunca toplam net ilerleme (px; geri gidince azalır)
+        self.progress_hist = [0.0]        # her karedeki ilerleme (ters gitme kontrolü bakar)
+        self.crossed_back = False         # bir önceki checkpoint'i TERS yönde geçti mi
         self.read_sensors()
 
     # ------------------------------------------------------------------ fizik
@@ -148,6 +169,23 @@ class Car:
             self.alive = False
             self.crash_reason = "duvar"
 
+        # 4b) Pist boyunca ilerleme: en yakın orta çizgi noktasının konum farkı (tur başı sarması düzeltilir)
+        t = self.track
+        self.track_idx = t.track_position(self.x, self.y)
+        s_now = t.cl_s[self.track_idx]
+        d = s_now - self._last_s
+        if d > t.cl_total / 2:
+            d -= t.cl_total
+        elif d < -t.cl_total / 2:
+            d += t.cl_total
+        self._last_s = s_now
+        self.progress += d
+        self.progress_hist.append(self.progress)
+        # Bir önceki checkpoint'i ters yönde geçmek = geri dönmüş
+        prev_cp = (self.next_cp - 1) % len(t.checkpoints)
+        if self.alive and t.crossed_checkpoint_backward(prev_cp, old, (self.x, self.y)):
+            self.crossed_back = True
+
         # 5) Checkpoint: sadece SIRADAKİ checkpoint, sadece DOĞRU yönde sayılır
         new_cp = False
         if self.alive and self.track.crossed_checkpoint(self.next_cp, old, (self.x, self.y)):
@@ -176,10 +214,11 @@ class Car:
         if not pos_j and not ang_j:
             return
         x0, y0, a0 = self.x, self.y, self.angle
+        uniform = self.rng.uniform if self.rng is not None else random.uniform
         for _ in range(20):
-            self.x = x0 + random.uniform(-pos_j, pos_j)
-            self.y = y0 + random.uniform(-pos_j, pos_j)
-            self.angle = a0 + random.uniform(-ang_j, ang_j)
+            self.x = x0 + uniform(-pos_j, pos_j)
+            self.y = y0 + uniform(-pos_j, pos_j)
+            self.angle = a0 + uniform(-ang_j, ang_j)
             if all(self.track.is_road(cx, cy) for cx, cy in self.corners()):
                 return
         self.x, self.y, self.angle = x0, y0, a0
@@ -189,14 +228,61 @@ class Car:
         self.sensors = self.track.raycast(self.x, self.y, angles, self.sensor_range)
         if self.sensor_noise > 0:
             # Her ışına bağıl gauss gürültüsü; değer 0..menzil dışına çıkmasın
-            noise = np.random.normal(1.0, self.sensor_noise, len(self.sensors))
+            gen = self.rng if self.rng is not None else np.random
+            noise = gen.normal(1.0, self.sensor_noise, len(self.sensors))
             self.sensors = np.clip(self.sensors * noise, 0.0, self.sensor_range)
         return self.sensors
 
     # ------------------------------------------------------------------ yapay zeka için
     def get_inputs(self):
-        """NEAT girdileri: 7 sensör (0-1) + hız (0-1)."""
-        return [float(d) / self.sensor_range for d in self.sensors] + [self.speed / self.p["max_speed"]]
+        """NEAT girdileri: 7 sensör (0-1) + hız (0-1) [+ yön: sin Δ, cos Δ].
+        Δ = arabanın burnu ile pistin o noktadaki yarış yönü arasındaki açı (car_config "yon_girdisi").
+        cos Δ = 1: tam doğru yöne bakıyor, -1: tam ters. sin Δ > 0: yarış yönünün sağına bakıyor."""
+        x = [float(d) / self.sensor_range for d in self.sensors] + [self.speed / self.p["max_speed"]]
+        if self.p.get("yon_girdisi"):
+            delta = math.radians(self.angle) - self.track.cl_heading[self.track_idx]
+            x += [math.sin(delta), math.cos(delta)]
+        x += self.lookahead()
+        return x
+
+    def lookahead(self):
+        """Ön görüş (car_config "on_gorus_px", ör. [75, 150, 300]): en yakın orta çizgi noktasından yarış
+        yönünde o kadar ilerideki yolun yönü ile arabanın yönü arasındaki fark, -180..180 derece → -1..1.
+        + = yol orada arabaya göre SAĞA dönüyor (direksiyon + ile aynı işaret), - = sola."""
+        t = self.track
+        car = math.radians(self.angle)
+        out = []
+        for d in self.p.get("on_gorus_px") or []:
+            diff = t.cl_heading[t.ahead_index(self.track_idx, d)] - car
+            diff = (diff + math.pi) % (2 * math.pi) - math.pi
+            out.append(diff / math.pi)
+        return out
+
+    def draw_lookahead(self, screen):
+        """Ön görüş noktalarını ve oradaki yol yönünü (ok) çizer; değer etiketiyle."""
+        t = self.track
+        dists = self.p.get("on_gorus_px") or []
+        vals = self.lookahead()
+        colors = [(255, 200, 60), (255, 140, 40), (255, 80, 80)]
+        sx, sy = t.to_screen(self.x, self.y)
+        for k, (d, v) in enumerate(zip(dists, vals)):
+            j = t.ahead_index(self.track_idx, d)
+            px, py = t.cl_x[j], t.cl_y[j]
+            h = t.cl_heading[j]
+            col = colors[k % len(colors)]
+            p0 = t.to_screen(px, py)
+            p1 = t.to_screen(px + math.cos(h) * 45, py + math.sin(h) * 45)
+            pygame.draw.line(screen, col, (sx, sy), p0, 1)
+            pygame.draw.line(screen, col, p0, p1, 3)
+            pygame.draw.circle(screen, col, p0, 6)
+            pygame.draw.circle(screen, (20, 20, 20), p0, 6, 1)
+            screen.blit(_label_font().render(f"{d}: {v:+.2f}", True, col), (p0[0] + 8, p0[1] - 8))
+
+    def reversing(self, seconds, px, fps=60):
+        """Son `seconds` saniyede pist boyunca net olarak `px`'ten fazla GERİ gitti mi?"""
+        n = int(seconds * fps)
+        h = self.progress_hist
+        return len(h) > n and h[-1] - h[-1 - n] < -px
 
     def avg_speed(self):
         return self.speed_sum / self.frames if self.frames else 0.0

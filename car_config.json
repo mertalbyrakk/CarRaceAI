@@ -7,10 +7,10 @@
   "max_reverse": 2.5,
   "_max_reverse": "Geri vites en yuksek hizi (sadece klavye modunda geri vites acik).",
 
-  "accel": 0.18,
+  "accel": 0.21,
   "_accel": "Tam gazda her karede hiza eklenen miktar.",
 
-  "brake": 0.40,
+  "brake": 0.45,
   "_brake": "Tam frende her karede hizdan dusulen miktar.",
 
   "drag": 0.04,
@@ -27,6 +27,9 @@
 
   "sensor_range": 300,
   "_sensor_range": "Sensor isinlarinin en uzun mesafesi (piksel).",
+
+  "yon_girdisi": true,
+  "_yon_girdisi": "Aga yon girdisi ver: arabanin burnu ile pistin o noktadaki yaris yonu arasindaki aci, sin ve cos olarak (2 giris). Acikken ag 10 girisli olur (NEAT ayarinda num_inputs = 10).",
 
   "sensor_angles_deg": [-90, -60, -30, 0, 30, 60, 90],
   "_sensor_angles_deg": "Isinlarin arabaya gore acilari. Sayisini degistirirsen NEAT girdi sayisi da degisir."

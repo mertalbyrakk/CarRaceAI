@@ -16,11 +16,8 @@
   "lap_weight": 100.0,
   "_lap_weight": "Tamamlanan her tur icin ekstra odul.",
 
-  "speed_weight": 1.0,
-  "_speed_weight": "Hiz bonusu = (ortalama hiz / max hiz) x gecilen checkpoint sayisi x bu agirlik. Checkpoint ile carpildigi icin duvara hizla cakilmak odullendirilmez.",
-
-  "finish_time_weight": 5.0,
-  "_finish_time_weight": "Bitirme suresi bonusu = bu katsayi x (max_seconds - bitirme suresi). Sadece max_laps turu tamamlayan arabalar alir; 1 saniye erken bitirmek bu kadar puan demek.",
+  "verimlilik_weight": 150.0,
+  "_verimlilik_weight": "Hiz puani = bu katsayi x verimlilik. Verimlilik = (pistin orta cizgi uzunlugu x tamamlanan tur) / (bitirme suresi x max hiz), 0-1 arasina sinirli. Sadece butun turlari bitiren alir. Pist uzunluguna gore olctugu icin pistler arasi kiyaslanabilir. (Eski hiz + sure bonuslarinin yerine; 150 = egitim2'de bu bonuslarin toplam fitness'taki payi ~%16.)",
 
   "crash_penalty": 0.0,
   "_crash_penalty": "Duvara carpinca dusulen puan. Temkinli kisilik icin artir.",
@@ -28,14 +25,23 @@
   "timeout_seconds": 6.0,
   "_timeout_seconds": "Bu kadar saniye yeni checkpoint gecemeyen araba elenir.",
 
+  "ters_yon_saniye": 1.5,
+  "_ters_yon_saniye": "Ters gitme kontrolu: araba son bu kadar saniyede pist boyunca (orta cizgiye gore) net ters_yon_px'ten fazla GERI gittiyse ya da bir onceki checkpoint'i ters yonde gectiyse deneme biter (sebep 'ters yon'). 0 = kapali.",
+
+  "ters_yon_px": 30,
+  "_ters_yon_px": "Ters gitme kontrolunun esigi (px). Kucuk kipirdanmalar sayilmasin diye.",
+
   "idle_seconds": 1.5,
   "_idle_seconds": "Bu kadar saniye art arda neredeyse duran (gaz vermeyen) araba elenir.",
 
   "max_seconds": 40.0,
-  "_max_seconds": "Bir jenerasyonun en uzun suresi (simulasyon saniyesi).",
+  "_max_seconds": "Bir denemenin en uzun suresi (simulasyon saniyesi), referans uzunluktaki pist icin. Cok pistli egitimde pist uzunluguyla olceklenir (timeout_seconds da).",
 
-  "max_laps": 3,
-  "_max_laps": "Bu kadar tur atan araba yarisi bitirmis sayilir ve durur.",
+  "sure_referans_px": 5616,
+  "_sure_referans_px": "max_seconds ve timeout_seconds bu uzunluktaki pist icindir (track1 = 5616 px). Pist bunun yarisiysa sureler de yarisi (en az %60'i).",
+
+  "max_laps": 2,
+  "_max_laps": "EGITIMDE bu kadar tur atan araba yarisi bitirmis sayilir ve durur. Degerlendirme modu ve periyodik test her zaman 3 tur.",
 
   "start_jitter_enabled": true,
   "_start_jitter_enabled": "Egitimde her arabanin baslangic konumu ve acisi biraz rastgele olsun mu? (Tek yorungeyi ezberlemeyi zorlastirir.)",
@@ -50,5 +56,47 @@
   "_sensor_noise_enabled": "Egitimde sensor okumalarina kucuk rastgele gurultu eklensin mi?",
 
   "sensor_noise": 0.02,
-  "_sensor_noise": "Gurultu buyuklugu (bagil, standart sapma). 0.02 = okumalar her karede yaklasik %2 oynar."
+  "_sensor_noise": "Gurultu buyuklugu (bagil, standart sapma). 0.02 = okumalar her karede yaklasik %2 oynar.",
+
+  "deneme_sayisi": 3,
+  "_deneme_sayisi": "Egitimde her genom kac kez surulsun. Her deneme farkli rastgele baslangic + sensor gurultusuyle; ayni jenerasyondaki butun genomlar ayni deneme setiyle sinanir, set her jenerasyonda degisir. 1 = tek deneme. egitim_pistleri varsa her deneme farkli bir pistte.",
+
+  "egitim_pistleri": ["track1", "generated/*"],
+  "_egitim_pistleri": "Cok pistli egitim havuzu. Her jenerasyonda bu havuzdan deneme_sayisi kadar FARKLI pist secilir; o jenerasyondaki butun genomlar ayni pistlerle sinanir. 'generated/*' = tracks/generated/ altindaki butun pistler. Bu anahtar yoksa egitim tek pistte (menude secilen) yapilir.",
+
+  "test_pistleri": ["track2"],
+  "_test_pistleri": "Sadece test icin. Egitim havuzuna KESINLIKLE giremez (havuzda bulunursa egitim baslamaz). Ilki periyodik testte kullanilir.",
+
+  "test_araligi": 25,
+  "_test_araligi": "Her bu kadar jenerasyonda bir, o jenerasyonun en iyi genomu test pistinde sinanir (sonuc secilime girmez, sadece izleme).",
+
+  "test_deneme": 20,
+  "_test_deneme": "Periyodik testteki deneme sayisi (degerlendirme modunun ilk N tohumu).",
+
+  "dogrulama_pistleri": ["validation/*", "track1", "track2"],
+  "_dogrulama_pistleri": "Sabit dogrulama seti (egitimi etkilemez, gelisimi olcer). validation/* = egitim havuzunda OLMAYAN 10 pist (trackgen.py --dogrulama). track1 egitim havuzunda da var; track2 hic gorulmez.",
+
+  "dogrulama_araligi": 10,
+  "_dogrulama_araligi": "Her bu kadar jenerasyonda bir en iyi genom dogrulama setinde sinanir (paralel, arka planda). 0 = kapali. Sonuc: logs/<egitim>_dogrulama.csv / .png",
+
+  "dogrulama_deneme": 5,
+  "_dogrulama_deneme": "Dogrulamada pist basina deneme sayisi (degerlendirme modunun ilk N tohumu, 3 tur).",
+
+  "secim_pistleri": ["validation/*", "track1"],
+  "_secim_pistleri": "Kayit secimi seti: egitimde olmayan 10 dogrulama pisti + track1. Test pisti (track2) burada OLAMAZ.",
+
+  "secim_araligi": 25,
+  "_secim_araligi": "Her bu kadar jenerasyonda en iyi genom secim pistlerinde (pist basina dogrulama_deneme kadar, 3 tur) sinanir; ortalama basarisi (esitlikte ortalama CP) en yuksek olan models/<egitim>/best_validated.pkl olarak kaydedilir. best.pkl cok pistli egitimde kolay pist denk gelen jenerasyona kayabilir.",
+
+  "cekirdek_sayisi": "otomatik",
+  "_cekirdek_sayisi": "Egitimde kac CPU cekirdegi kullanilsin: 'otomatik' = hepsi, ya da sayi (1 = paralel yok, eski tek cekirdek).",
+
+  "izleme_araligi": 10,
+  "_izleme_araligi": "Hizli modda her bu kadar jenerasyonda bir, o jenerasyonun en iyi 5 arabasi otomatik olarak ekranda tekrar surulur (sonraki jenerasyon arka planda hesaplanirken). 0 = kapali; W tusu ile her jenerasyon izlenebilir.",
+
+  "neat_config": "config-neat-10.txt",
+  "_neat_config": "Bu egitimin NEAT ayar dosyasi (populasyon 80, 10 giris: 7 sensor + hiz + yon sin/cos). Bos/yoksa config-neat.txt.",
+
+  "deneme_birlestirme": "ortalama",
+  "_deneme_birlestirme": "Denemelerin fitness'i nasil birlestirilsin: 'ortalama' veya 'en_kotu' (en kotu deneme sayilir, daha temkinli araba)."
 }

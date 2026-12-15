@@ -49,8 +49,17 @@ class NetPanel:
                 self.hidden_cols.append(hid)
         self.hidden = [n for col in self.hidden_cols for n in col]
         self.n_total_hidden = len([n for n in genome.nodes if n not in self.outputs])
+        cc = (meta or {}).get("car_config") or {}
         self.labels_in = [f"Sensor {a:+d}" for a in self.sensor_angles] + ["Hiz"]
         self.colors_in = sensor_colors(len(self.sensor_angles)) + [(255, 255, 255)]
+        if cc.get("yon_girdisi") or len(self.inputs) == len(self.sensor_angles) + 3:
+            self.labels_in += ["Yon sin", "Yon cos"]
+            self.colors_in += [(255, 170, 60), (255, 120, 200)]
+        ahead_cols = [(255, 200, 60), (255, 140, 40), (255, 80, 80)]
+        for k, d in enumerate(cc.get("on_gorus_px") or []):
+            self.labels_in.append(f"Ileri {d}")
+            self.colors_in.append(ahead_cols[k % len(ahead_cols)])
+        self.n_unsigned = len(self.sensor_angles) + 1     # sensörler + hız 0..1; yön girdileri -1..1
         self.pos = {}
         self._layout_size = None
 
@@ -96,7 +105,9 @@ class NetPanel:
         r = 13
         # Girişler: değer 0..1 (sensör = ışın uzunluğu / menzil)
         for i, k in enumerate(self.inputs):
-            v = max(0.0, min(1.0, values.get(k, 0.0)))
+            signed = i >= self.n_unsigned
+            raw = values.get(k, 0.0)
+            v = abs(max(-1.0, min(1.0, raw))) if signed else max(0.0, min(1.0, raw))
             x, y = self.pos[k]
             base = self.colors_in[i] if i < len(self.colors_in) else (200, 200, 200)
             pygame.draw.circle(surf, _mix((25, 25, 25), base, 0.15 + 0.85 * v), (x, y), r)
@@ -106,8 +117,14 @@ class NetPanel:
             # Değer çubuğu: ışının ne kadar uzun olduğu
             bx, bw = x - r - 98, 90
             pygame.draw.rect(surf, (50, 50, 50), (bx, y + 3, bw, 6))
-            pygame.draw.rect(surf, base, (bx, y + 3, int(bw * v), 6))
-            ui.text(surf, f"{v:.2f}", (x - r - 8, y + 12), 11, (170, 170, 170), anchor="topright")
+            if signed:                                        # ortadan sağa (+) / sola (-)
+                mid = bx + bw // 2
+                w = int(bw / 2 * v)
+                pygame.draw.rect(surf, base, (mid if raw >= 0 else mid - w, y + 3, w, 6))
+                ui.text(surf, f"{raw:+.2f}", (x - r - 8, y + 12), 11, (170, 170, 170), anchor="topright")
+            else:
+                pygame.draw.rect(surf, base, (bx, y + 3, int(bw * v), 6))
+                ui.text(surf, f"{v:.2f}", (x - r - 8, y + 12), 11, (170, 170, 170), anchor="topright")
 
         # Gizli ve çıkış nöronları: tanh değeri -1..1
         def signed_node(k, radius):

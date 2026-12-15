@@ -34,8 +34,10 @@ def fmt_speed(v):
     return "?" if v is None else f"{v:g}"
 
 
-def choose_models(screen, track, laps):
-    """2-8 kayıt seçtirir. Dönüş: (seçilen info listesi, tur) | 'menu' | 'quit'."""
+def choose_models(screen, track, laps, min_n=MIN_CARS, max_n=MAX_CARS,
+                  title="Karsilastirma: kayitlari sec", start_text="yarisi baslat", extra_info=""):
+    """min_n..max_n kayıt seçtirir. Dönüş: (seçilen info listesi, tur) | 'menu' | 'quit'.
+    Değerlendirme modu da aynı ekranı farklı başlık ve sınırlarla kullanır."""
     infos = [model_io.model_info(p) for p in model_io.list_model_paths()]
     infos = [i for i in infos if not i["error"]]
     selected = []                  # seçilme sırası = renk sırası
@@ -63,18 +65,18 @@ def choose_models(screen, track, laps):
             elif e.key == pygame.K_SPACE:
                 if cur in selected:
                     selected.remove(cur)
-                elif len(selected) < MAX_CARS:
+                elif len(selected) < max_n:
                     selected.append(cur)
                 else:
-                    msg = f"En fazla {MAX_CARS} araba secilebilir."
+                    msg = f"En fazla {max_n} kayit secilebilir."
             elif e.key == pygame.K_RETURN:
-                if len(selected) >= MIN_CARS:
+                if len(selected) >= min_n:
                     return [infos[i] for i in selected], laps
-                msg = f"En az {MIN_CARS} araba sec."
+                msg = f"En az {min_n} kayit sec."
         top = min(max(top, cur - visible + 1), cur)
 
         screen.fill((18, 20, 24))
-        ui.text(screen, "Karsilastirma: kayitlari sec", (30, 20), 26, (255, 220, 0), True)
+        ui.text(screen, title, (30, 20), 26, (255, 220, 0), True)
         cols = [(30, "Sec"), (80, "Dosya"), (300, "Jen"), (360, "Fitness"), (460, "Egitim"),
                 (590, "Max hiz"), (680, "Pist"), (770, "Kisilik")]
         for x, h in cols:
@@ -89,7 +91,7 @@ def choose_models(screen, track, laps):
             if i == cur:
                 pygame.draw.rect(screen, (45, 50, 60), (24, y - 4, screen.get_width() - 48, 28))
             if i in selected:
-                color = PALETTE[selected.index(i)]
+                color = PALETTE[selected.index(i) % len(PALETTE)]
                 pygame.draw.rect(screen, color, (34, y, 20, 20))
                 ui.text(screen, str(selected.index(i) + 1), (44, y + 10), 13, (0, 0, 0), True, "center")
             else:
@@ -121,9 +123,9 @@ def choose_models(screen, track, laps):
         for k, w in enumerate(warn):
             ui.text(screen, w, (30, h - 120 + k * 20), 14, (255, 170, 70))
         ui.text(screen, msg, (30, h - 58), 15, (255, 100, 100))
-        ui.text(screen, f"Secili: {len(selected)}/{MAX_CARS}    Tur sayisi: {laps}  (Sol/Sag)", (30, h - 36), 16,
+        ui.text(screen, f"Secili: {len(selected)}/{max_n}    Tur sayisi: {laps}  (Sol/Sag){extra_info}", (30, h - 36), 16,
                 (255, 255, 255), True)
-        ui.text(screen, "Yukari/Asagi: gez | Bosluk: sec/birak | Enter: yarisi baslat | ESC: menu",
+        ui.text(screen, f"Yukari/Asagi: gez | Bosluk: sec/birak | Enter: {start_text} | ESC: menu",
                 (screen.get_width() - 30, h - 36), 14, (170, 170, 170), anchor="topright")
         pygame.display.flip()
         clock.tick(30)

@@ -1,8 +1,0 @@
-sira,etiket,dosya,egitim,run_id,jenerasyon,fitness,max_hiz,fizik_kayitli,pist,hedef_tur,durum,bitirme_sn,gecen_sure_sn,gecilen_cp,tur,son_cp,sebep
-1,G110,normal_gen110.pkl,12.12 17:17,20261212-171728,110,376.496,15.0,evet,track1,1,bitirdi,7.117,7.117,15,1,0,bitirdi
-2,G95,normal_gen095.pkl,12.12 17:17,20261212-171728,95,376.301,15.0,evet,track1,1,bitirdi,7.150,7.150,15,1,0,bitirdi
-3,G65,normal_gen065.pkl,12.12 17:17,20261212-171728,65,375.819,15.0,evet,track1,1,bitirdi,7.217,7.217,15,1,0,bitirdi
-4,G50,normal_gen050.pkl,12.12 17:17,20261212-171728,50,374.178,15.0,evet,track1,1,bitirdi,7.450,7.450,15,1,0,bitirdi
-5,G35,normal_gen035.pkl,12.12 17:17,20261212-171728,35,372.884,15.0,evet,track1,1,bitirdi,7.650,7.650,15,1,0,bitirdi
-6,G20,normal_gen020.pkl,12.12 17:17,20261212-171728,20,370.778,15.0,evet,track1,1,bitirdi,8.000,8.000,15,1,0,bitirdi
-7,G10,normal_gen010.pkl,12.12 17:17,20261212-171728,10,367.849,15.0,evet,track1,1,bitirdi,8.483,8.483,15,1,0,bitirdi

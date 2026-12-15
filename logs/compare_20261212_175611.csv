@@ -1,9 +1,0 @@
-sira,etiket,dosya,egitim,run_id,jenerasyon,fitness,max_hiz,fizik_kayitli,pist,hedef_tur,durum,bitirme_sn,gecen_sure_sn,gecilen_cp,tur,son_cp,sebep
-1,G620,normal_gen620.pkl,12.12 17:34,20261212-173415,620,891.713,15.0,evet,track1,7,bitirdi,44.400,44.400,105,7,0,bitirdi
-2,G560,normal_gen560.pkl,12.12 17:34,20261212-173415,560,891.281,15.0,evet,track1,7,bitirdi,44.400,44.400,105,7,0,bitirdi
-3,G545,normal_gen545.pkl,12.12 17:34,20261212-173415,545,891.274,15.0,evet,track1,7,bitirdi,44.550,44.550,105,7,0,bitirdi
-4,G605,normal_gen605.pkl,12.12 17:34,20261212-173415,605,889.813,15.0,evet,track1,7,bitirdi,44.683,44.683,105,7,0,bitirdi
-5,G575,normal_gen575.pkl,12.12 17:34,20261212-173415,575,889.658,15.0,evet,track1,7,bitirdi,44.717,44.717,105,7,0,bitirdi
-6,G530,normal_gen530.pkl,12.12 17:34,20261212-173415,530,890.814,15.0,evet,track1,7,elendi,,42.417,99,6,9,duvar
-7,G635,normal_gen635.pkl,12.12 17:34,20261212-173415,635,890.314,15.0,evet,track1,7,elendi,,36.167,84,5,9,duvar
-8,G590,normal_gen590.pkl,12.12 17:34,20261212-173415,590,890.936,15.0,evet,track1,7,elendi,,5.050,9,0,9,duvar

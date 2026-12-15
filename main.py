@@ -4,8 +4,10 @@ Kullanım:
     python main.py                      # menü
     python main.py --track track1       # farklı pist
     python main.py --mode drive         # menüyü atla, doğrudan klavye modu
-    python main.py --mode train --fitness fitness_config.json --generations 50
-    python main.py --mode watch --model models/normal_best.pkl
+    python main.py --mode train                          # menü: Yeni egitim / Devam et
+    python main.py --mode train --name dipgaz1 --fitness dipgaz.json
+    python main.py --mode train --resume dipgaz1
+    python main.py --mode watch --model models/egitim6/best_validated.pkl
     python main.py --mode compare
 """
 import argparse
@@ -73,7 +75,7 @@ def run_keyboard(track):
 
 
 # ---------------------------------------------------------------- menü
-MENU_ITEMS = ["Klavyeyle Sur", "Egitim", "Izle", "Karsilastir", "Cikis"]
+MENU_ITEMS = ["Klavyeyle Sur", "Egitim", "Izle", "Karsilastir", "Degerlendir", "Cikis"]
 
 
 def run_menu(track):
@@ -90,7 +92,7 @@ def run_menu(track):
                 elif e.key == pygame.K_DOWN:
                     sel = (sel + 1) % len(MENU_ITEMS)
                 elif e.key in (pygame.K_RETURN, pygame.K_SPACE):
-                    return ["drive", "train", "watch", "compare", "quit"][sel]
+                    return ["drive", "train", "watch", "compare", "evaluate", "quit"][sel]
                 elif e.key == pygame.K_ESCAPE:
                     return "quit"
 
@@ -130,10 +132,16 @@ def show_message(track, msg):
 def main():
     ap = argparse.ArgumentParser(description="CarRaceAI")
     ap.add_argument("--track", default="track1", help=f"pist adi ({', '.join(list_tracks())})")
-    ap.add_argument("--mode", choices=["menu", "drive", "train", "watch", "compare"], default="menu")
+    ap.add_argument("--mode", choices=["menu", "drive", "train", "watch", "compare", "evaluate"], default="menu")
     ap.add_argument("--fitness", default=None, help="fitness ayar dosyasi (varsayilan fitness_config.json)")
     ap.add_argument("--generations", type=int, default=1000, help="egitimde en fazla jenerasyon")
     ap.add_argument("--model", default=None, help="izleme modunda dogrudan acilacak model (.pkl)")
+    ap.add_argument("--name", default=None, help="egitim: bu isimle yeni egitim baslat (menuyu atlar)")
+    ap.add_argument("--resume", default=None, help="egitim: bu isimdeki egitime devam et (menuyu atlar)")
+    ap.add_argument("--like", default=None, help="yeni egitim: fizik/fitness ayarlarini bu egitimden kopyala")
+    ap.add_argument("--degisiklik", default=None,
+                    help="--like ile: kopyalanan ayarlarda sadece bu JSON dosyasindaki alanlari degistir")
+    ap.add_argument("--fast", action="store_true", help="egitim hizli modda (cizimsiz) baslasin")
     args = ap.parse_args()
 
     pygame.init()
@@ -146,7 +154,14 @@ def main():
             action = run_keyboard(track)
         elif action == "train":
             import train
-            action = train.run_training(track, args.fitness, args.generations)
+            import train_menu
+            if args.name or args.resume:      # komut satırından doğrudan
+                action = train.run_training(track, args.resume or args.name, args.fitness,
+                                            args.generations, resume=bool(args.resume),
+                                            like=args.like, fast=args.fast, changes=args.degisiklik)
+                args.name = args.resume = None
+            else:
+                action = train_menu.run_training_menu(track, args.fitness, args.generations)
         elif action == "watch":
             import replay
             action = replay.run_replay(track, args.model)
@@ -154,6 +169,9 @@ def main():
         elif action == "compare":
             import compare
             action = compare.run_compare(track)
+        elif action == "evaluate":
+            import evaluate
+            action = evaluate.run_evaluate(track)
         else:
             action = "menu"
     pygame.quit()
